@@ -1,6 +1,6 @@
 # Twiggy Genie — AI-Powered Food Ordering Platform
 
-Twiggy Genie is a full-stack food-ordering platform built with **FastAPI**, **SQLite** (PostgreSQL-compatible), the **official Python MCP SDK (Streamable HTTP)**, and **React + Vite + TypeScript + Tailwind CSS**.
+Twiggy Genie is a full-stack food-ordering platform built with **FastAPI**, **SQLAlchemy** (SQLite locally and PostgreSQL in production), the **official Python MCP SDK (Streamable HTTP)**, and **React + Vite + TypeScript + Tailwind CSS**.
 
 ## Features
 - **M1 Authentication & Profiles**: Signup, login, dietary preferences (`veg`, `eggetarian`, `nonveg`, `jain`), allergen blocking, city, budget, and `POST /api/eval/token` for isolated Bearer-token sessions.
@@ -59,10 +59,10 @@ The evaluation mode is recorded in both generated reports:
 
 Latest verified run in this workspace:
 
-- **Backend & MCP SDK tests**: 17/17 passed (`pytest` in 11.03s — includes `MCPToolClient` / `ClientSession` over `/mcp`, agent-to-MCP tool execution, DNS rebinding protection, confirmation-ID security, `eggetarian` diet, and safety guardrails).
+- **Backend & MCP SDK tests**: 19/19 passed (`pytest` in 13.34s — includes SQLite/PostgreSQL URL selection, `MCPToolClient` / `ClientSession` over `/mcp`, agent-to-MCP tool execution, DNS rebinding protection, confirmation-ID security, `eggetarian` diet, and safety guardrails).
 - **M6 deterministic mock evaluation**: 45/45 passed (100.0%), 0 constraint violations; 40 dataset intents + 2 multi-turn flows + 3 security checks. Average 5.41 tool calls/turn and 297.76 ms/turn over authenticated `/mcp`. No live LLM evaluation was run.
 - **Food image assets**: 15 unique CC/PD licensed food photographs in `frontend/public/images/food/licensed/` (covering 1,968 dishes and all 120 restaurants across 8 cuisines) plus `food-fallback.svg` for the remaining 1,032 dishes and `onError` fallback.
-- **Frontend production build**: passed (`tsc -b && vite build` in 16.33s).
+- **Frontend production build**: passed (`tsc -b && vite build` in 11.54s).
 - **Responsive browser rendering**: `NOT TESTED` in automated Chrome DevTools in this environment (`DevToolsActivePort` not enabled); responsive CSS grids and mobile drawer are implemented for `360px`, `390px`, `768px`, `1366px`, `1600px`, and `1920px`.
 - Full per-case results: [eval_reports/eval_report.md](./eval_reports/eval_report.md) and [eval_reports/eval_report.json](./eval_reports/eval_report.json).
 
@@ -75,5 +75,37 @@ docker compose up --build -d
 - Frontend: `http://localhost:3000` (proxies `/api`, `/mcp`, `/health` to backend)
 - Backend API & MCP: `http://localhost:8000`
 - Persistent database stored in Docker volume `twiggy_data` (`/data/twiggy_genie.db`).
-- For PostgreSQL in production, set `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/twiggy`.
+- SQLite remains the local default. PostgreSQL URLs (`postgresql://`, `postgres://`, or `postgresql+psycopg://`) use the declared Psycopg 3 driver.
 - Set a unique, strong `SECRET_KEY` and production-appropriate `CORS_ORIGINS`, `MCP_ALLOWED_HOSTS`, and `MCP_ALLOWED_ORIGINS` before deployment. Keep `.env` and provider API keys out of source control and submission archives.
+
+## Zero-Cost Initial Hosting (Render Free + Neon Free)
+
+This deployment uses a **Render Free Static Site** for the frontend, a **Render Free Web Service** for the Dockerized API/MCP server, and **Neon Free PostgreSQL** for persistent application data. Render's free web service can sleep while idle; Neon remains the database. Free-tier limits and availability are provider-controlled and can change. Select only Free plans and do not enable paid add-ons; if a dashboard requests payment or offers a paid upgrade, stop before confirming it.
+
+### Create the Neon database
+
+1. Sign up at [Neon Console](https://console.neon.tech) and create a project on the Free plan. Choose a region near the Render backend when available.
+2. In the project dashboard, create or use the default database and copy its **pooled** connection string. Keep it private; do not commit it, paste it into chat, or put it in a frontend variable.
+3. Use the connection string as the Render backend's `DATABASE_URL`. The backend accepts Neon `postgresql://`/`postgres://` URLs and selects Psycopg 3; retain Neon’s `sslmode=require` and other query parameters.
+
+### Configure the Render backend
+
+- Connect this GitHub repository and select **Free Web Service**, Docker runtime, repository root as the build context, and `backend/Dockerfile` as the Dockerfile path. Leave the root directory blank and set health check path to `/health`.
+- Set these environment variables in the Render dashboard only:
+  - `ENVIRONMENT=production`
+  - `DATABASE_URL` = the private Neon pooled connection string
+  - `SECRET_KEY` = generate a unique strong value in Render (never use the example placeholder)
+  - `AI_PROVIDER=mock` (no AI key is required for the deterministic provider)
+  - `CORS_ORIGINS=https://<frontend-service>.onrender.com`
+  - `MCP_ALLOWED_HOSTS=<backend-service>.onrender.com`
+  - `MCP_ALLOWED_ORIGINS=https://<frontend-service>.onrender.com`
+- Render supplies `PORT`; the container binds Uvicorn to `0.0.0.0` and uses that value. Render provides HTTPS for the public service. The authenticated Streamable HTTP endpoint remains `/mcp`.
+- Container startup creates the SQLAlchemy schema and runs the dataset seed script. Seeding preserves IDs and skips records already present, so restarts do not duplicate restaurants or dishes. User, cart, and order data live in Neon, not the Render container filesystem.
+
+### Configure the Render frontend
+
+- Create a **Free Static Site** from the same repository with root directory `frontend`, build command `npm ci && npm run build`, and publish directory `dist`.
+- Set `VITE_API_BASE_URL=https://<backend-service>.onrender.com` as a build environment variable. Replace the placeholders with the actual Render service domains.
+- After both service domains are known, make sure the backend's `CORS_ORIGINS` and `MCP_ALLOWED_ORIGINS` exactly include the frontend origin, and `MCP_ALLOWED_HOSTS` includes the backend host. Save changes and redeploy if needed.
+
+The application is not considered deployed until the public HTTPS URLs, authentication, commerce workflow, database persistence across a backend restart, and authenticated MCP tools have been tested. Do not add a Render PostgreSQL service; this setup uses Neon for persistent PostgreSQL.

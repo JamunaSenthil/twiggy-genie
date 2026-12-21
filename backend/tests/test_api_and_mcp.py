@@ -12,7 +12,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.config import Settings
-from app.database import SessionLocal
+from app.database import SessionLocal, create_database_engine
 from app.main import app
 from app.mcp_client import call_mcp_tool
 from app.models import Dish, OrderConfirmation
@@ -32,6 +32,26 @@ def test_health(client: TestClient):
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
+
+
+def test_database_engine_supports_sqlite_and_neon_postgres_urls():
+    sqlite_engine = create_database_engine("sqlite:///:memory:")
+    assert sqlite_engine.dialect.name == "sqlite"
+    assert sqlite_engine.dialect.driver == "pysqlite"
+
+    postgres_engine = create_database_engine(
+        "postgresql://user:password@localhost/twiggy?sslmode=require"
+    )
+    assert postgres_engine.dialect.name == "postgresql"
+    assert postgres_engine.dialect.driver == "psycopg"
+    assert postgres_engine.url.query["sslmode"] == "require"
+
+    legacy_postgres_engine = create_database_engine("postgres://user:password@localhost/twiggy")
+    assert legacy_postgres_engine.dialect.driver == "psycopg"
+
+    sqlite_engine.dispose()
+    postgres_engine.dispose()
+    legacy_postgres_engine.dispose()
 
 
 def test_eval_token_and_auth_isolation(client: TestClient):

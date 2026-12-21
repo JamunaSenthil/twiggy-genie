@@ -18,7 +18,7 @@ FastAPI Application (backend/app/main.py)
 Shared Domain & Safety Layer (commerce.py + safety.py)
         │
         ▼
-SQLAlchemy 2.0 ORM (SQLite default / PostgreSQL-compatible)
+SQLAlchemy 2.0 ORM (SQLite locally / Neon PostgreSQL in production)
 ```
 
 ## Key Design Decisions
@@ -35,6 +35,10 @@ SQLAlchemy 2.0 ORM (SQLite default / PostgreSQL-compatible)
 7. **Provider-Independent AI Agent**:
    - Configured via `AI_PROVIDER` (`mock`, `openai`), `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL`.
    - Falls back cleanly to deterministic mock mode when no API key is configured; evaluation reports explicitly distinguish `deterministic_mock` from `live_llm`.
+8. **Database Portability & Deployment**:
+   - SQLite remains the local/default database. PostgreSQL URLs are normalized to SQLAlchemy's Psycopg 3 driver; SQLite alone receives `check_same_thread=False`.
+   - Render's free backend can use Neon PostgreSQL through the private `DATABASE_URL` environment variable. Schema creation is idempotent, and the startup dataset seed preserves IDs and skips existing records, so Render restarts do not reset persistent Neon data.
+   - The Docker entrypoint seeds before Uvicorn starts, binds to `0.0.0.0`, and uses Render's `PORT` with `8000` as the local fallback. No persistent Render disk or Render PostgreSQL is required for this architecture.
 
 The eight required commerce tools remain available by name. `update_cart_item`, `clear_cart`, and `list_orders` are additional authenticated MCP operations used to preserve the agent's existing quantity-edit, replacement, and latest-order workflows.
 
