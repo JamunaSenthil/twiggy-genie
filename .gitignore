@@ -1,0 +1,44 @@
+# Python
+**/__pycache__/
+*.py[cod]
+*$py.class
+**/.venv/
+.venv/
+venv/
+**/.pytest_cache/
+**/.cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+**/.vite/
+*.tsbuildinfo
+*.log
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_ed25519*
+credentials.json
+service-account*.json
+
+# Generated Databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# Downloaded Archive (extracted dataset/twiggy_genie_v1/ is preserved)
+*.zip

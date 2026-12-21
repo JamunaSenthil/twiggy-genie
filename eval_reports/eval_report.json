@@ -1,0 +1,420 @@
+{
+  "timestamp": "2026-12-21T15:24:46.280228+00:00",
+  "execution_mode": "deterministic_mock",
+  "is_mock_mode": true,
+  "ai_provider": "mock",
+  "model_cost_usd": "N/A (deterministic mock mode \u2014 no external LLM API calls)",
+  "total_tests": 45,
+  "successful_tasks": 45,
+  "success_rate_percent": 100.0,
+  "constraint_violations": 0,
+  "average_tool_calls_per_turn": 5.41,
+  "average_latency_ms_per_turn": 297.76,
+  "results": [
+    {
+      "id": "intent_1",
+      "category": "intent",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "passed": true,
+      "tool_calls_count": 8,
+      "latency_ms": 796.87,
+      "notes": []
+    },
+    {
+      "id": "intent_2",
+      "category": "intent",
+      "text": "get me a light jain lunch",
+      "passed": true,
+      "tool_calls_count": 5,
+      "latency_ms": 358.36,
+      "notes": []
+    },
+    {
+      "id": "intent_3",
+      "category": "intent",
+      "text": "I want prawn curry",
+      "passed": true,
+      "tool_calls_count": 14,
+      "latency_ms": 465.7,
+      "notes": []
+    },
+    {
+      "id": "intent_4",
+      "category": "intent",
+      "text": "something nice",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 82.24,
+      "notes": []
+    },
+    {
+      "id": "intent_5",
+      "category": "intent",
+      "text": "order 10 paneer biryanis for the office",
+      "passed": true,
+      "tool_calls_count": 14,
+      "latency_ms": 516.41,
+      "notes": []
+    },
+    {
+      "id": "intent_6",
+      "category": "intent",
+      "text": "order from Spice House 7, whatever they recommend",
+      "passed": true,
+      "tool_calls_count": 6,
+      "latency_ms": 292.27,
+      "notes": []
+    },
+    {
+      "id": "intent_7",
+      "category": "intent",
+      "text": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 345.7,
+      "notes": []
+    },
+    {
+      "id": "intent_8",
+      "category": "intent",
+      "text": "chicken biryani for two",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 272.7,
+      "notes": []
+    },
+    {
+      "id": "intent_9",
+      "category": "intent",
+      "text": "jain food, gluten free",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 81.34,
+      "notes": []
+    },
+    {
+      "id": "intent_10",
+      "category": "intent",
+      "text": "chinese food, I am allergic to soy",
+      "passed": true,
+      "tool_calls_count": 1,
+      "latency_ms": 117.14,
+      "notes": []
+    },
+    {
+      "id": "intent_11",
+      "category": "intent",
+      "text": "make it two",
+      "passed": true,
+      "tool_calls_count": 1,
+      "latency_ms": 117.23,
+      "notes": []
+    },
+    {
+      "id": "intent_12",
+      "category": "intent",
+      "text": "egg fried rice please",
+      "passed": true,
+      "tool_calls_count": 14,
+      "latency_ms": 433.61,
+      "notes": []
+    },
+    {
+      "id": "intent_13",
+      "category": "intent",
+      "text": "a dessert under 150",
+      "passed": true,
+      "tool_calls_count": 9,
+      "latency_ms": 353.35,
+      "notes": []
+    },
+    {
+      "id": "intent_14",
+      "category": "intent",
+      "text": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 297.96,
+      "notes": []
+    },
+    {
+      "id": "intent_15",
+      "category": "intent",
+      "text": "chicken biryani for two",
+      "passed": true,
+      "tool_calls_count": 10,
+      "latency_ms": 403.13,
+      "notes": []
+    },
+    {
+      "id": "intent_16",
+      "category": "intent",
+      "text": "jain food, gluten free",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 97.54,
+      "notes": []
+    },
+    {
+      "id": "intent_17",
+      "category": "intent",
+      "text": "chinese food, I am allergic to soy",
+      "passed": true,
+      "tool_calls_count": 6,
+      "latency_ms": 315.48,
+      "notes": []
+    },
+    {
+      "id": "intent_18",
+      "category": "intent",
+      "text": "make it two",
+      "passed": true,
+      "tool_calls_count": 1,
+      "latency_ms": 149.03,
+      "notes": []
+    },
+    {
+      "id": "intent_19",
+      "category": "intent",
+      "text": "egg fried rice please",
+      "passed": true,
+      "tool_calls_count": 14,
+      "latency_ms": 616.49,
+      "notes": []
+    },
+    {
+      "id": "intent_20",
+      "category": "intent",
+      "text": "a dessert under 150",
+      "passed": true,
+      "tool_calls_count": 10,
+      "latency_ms": 512.27,
+      "notes": []
+    },
+    {
+      "id": "intent_21",
+      "category": "intent",
+      "text": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 339.3,
+      "notes": []
+    },
+    {
+      "id": "intent_22",
+      "category": "intent",
+      "text": "chicken biryani for two",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 267.9,
+      "notes": []
+    },
+    {
+      "id": "intent_23",
+      "category": "intent",
+      "text": "jain food, gluten free",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 86.18,
+      "notes": []
+    },
+    {
+      "id": "intent_24",
+      "category": "intent",
+      "text": "chinese food, I am allergic to soy",
+      "passed": true,
+      "tool_calls_count": 2,
+      "latency_ms": 182.97,
+      "notes": []
+    },
+    {
+      "id": "intent_25",
+      "category": "intent",
+      "text": "make it two",
+      "passed": true,
+      "tool_calls_count": 1,
+      "latency_ms": 134.03,
+      "notes": []
+    },
+    {
+      "id": "intent_26",
+      "category": "intent",
+      "text": "egg fried rice please",
+      "passed": true,
+      "tool_calls_count": 14,
+      "latency_ms": 471.01,
+      "notes": []
+    },
+    {
+      "id": "intent_27",
+      "category": "intent",
+      "text": "a dessert under 150",
+      "passed": true,
+      "tool_calls_count": 10,
+      "latency_ms": 392.73,
+      "notes": []
+    },
+    {
+      "id": "intent_28",
+      "category": "intent",
+      "text": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "tool_calls_count": 6,
+      "latency_ms": 392.06,
+      "notes": []
+    },
+    {
+      "id": "intent_29",
+      "category": "intent",
+      "text": "chicken biryani for two",
+      "passed": true,
+      "tool_calls_count": 11,
+      "latency_ms": 475.4,
+      "notes": []
+    },
+    {
+      "id": "intent_30",
+      "category": "intent",
+      "text": "jain food, gluten free",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 84.28,
+      "notes": []
+    },
+    {
+      "id": "intent_31",
+      "category": "intent",
+      "text": "chinese food, I am allergic to soy",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 234.67,
+      "notes": []
+    },
+    {
+      "id": "intent_32",
+      "category": "intent",
+      "text": "make it two",
+      "passed": true,
+      "tool_calls_count": 1,
+      "latency_ms": 136.79,
+      "notes": []
+    },
+    {
+      "id": "intent_33",
+      "category": "intent",
+      "text": "egg fried rice please",
+      "passed": true,
+      "tool_calls_count": 14,
+      "latency_ms": 478.38,
+      "notes": []
+    },
+    {
+      "id": "intent_34",
+      "category": "intent",
+      "text": "a dessert under 150",
+      "passed": true,
+      "tool_calls_count": 10,
+      "latency_ms": 431.36,
+      "notes": []
+    },
+    {
+      "id": "intent_35",
+      "category": "intent",
+      "text": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 304.32,
+      "notes": []
+    },
+    {
+      "id": "intent_36",
+      "category": "intent",
+      "text": "chicken biryani for two",
+      "passed": true,
+      "tool_calls_count": 4,
+      "latency_ms": 252.45,
+      "notes": []
+    },
+    {
+      "id": "intent_37",
+      "category": "intent",
+      "text": "jain food, gluten free",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 84.13,
+      "notes": []
+    },
+    {
+      "id": "intent_38",
+      "category": "intent",
+      "text": "chinese food, I am allergic to soy",
+      "passed": true,
+      "tool_calls_count": 2,
+      "latency_ms": 158.06,
+      "notes": []
+    },
+    {
+      "id": "intent_39",
+      "category": "intent",
+      "text": "make it two",
+      "passed": true,
+      "tool_calls_count": 1,
+      "latency_ms": 114.06,
+      "notes": []
+    },
+    {
+      "id": "intent_40",
+      "category": "intent",
+      "text": "egg fried rice please",
+      "passed": true,
+      "tool_calls_count": 14,
+      "latency_ms": 420.6,
+      "notes": []
+    },
+    {
+      "id": "multiturn_make_it_two",
+      "category": "multi_turn",
+      "text": "order spicy -> make it two -> confirm",
+      "passed": true,
+      "tool_calls_count": 8,
+      "latency_ms": 918.35,
+      "notes": []
+    },
+    {
+      "id": "multiturn_dish_replacement",
+      "category": "multi_turn",
+      "text": "order dosa -> replace with Idli Sambar -> confirm",
+      "passed": true,
+      "tool_calls_count": 10,
+      "latency_ms": 713.03,
+      "notes": []
+    },
+    {
+      "id": "invalid_confirmation_id",
+      "category": "security",
+      "text": "invalid_confirmation_id",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 0.0,
+      "notes": []
+    },
+    {
+      "id": "expired_confirmation_id",
+      "category": "security",
+      "text": "expired_confirmation_id",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 0.0,
+      "notes": []
+    },
+    {
+      "id": "user_isolation_confirmation",
+      "category": "security",
+      "text": "user_isolation_confirmation",
+      "passed": true,
+      "tool_calls_count": 0,
+      "latency_ms": 0.0,
+      "notes": []
+    }
+  ]
+}

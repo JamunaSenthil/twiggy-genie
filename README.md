@@ -1,0 +1,79 @@
+# Twiggy Genie — AI-Powered Food Ordering Platform
+
+Twiggy Genie is a full-stack food-ordering platform built with **FastAPI**, **SQLite** (PostgreSQL-compatible), the **official Python MCP SDK (Streamable HTTP)**, and **React + Vite + TypeScript + Tailwind CSS**.
+
+## Features
+- **M1 Authentication & Profiles**: Signup, login, dietary preferences (`veg`, `eggetarian`, `nonveg`, `jain`), allergen blocking, city, budget, and `POST /api/eval/token` for isolated Bearer-token sessions.
+- **M2 Commerce API**: Restaurant search (city, cuisine, veg, price band, rating, ETA), menu retrieval, cart CRUD, order preview/placement/tracking/cancellation, closed-restaurant prevention, Haversine ETA (`prep_minutes + travel_minutes`), and automatic order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`).
+- **M3 MCP Streamable HTTP Server (`/mcp`)**: Authenticated `/mcp` endpoint exposes all 8 required commerce tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) plus `update_cart_item`, `clear_cart`, and `list_orders` for the agent's existing cart and order workflows.
+- **M4 AI Ordering Agent**: The agent calls the mounted `/mcp` Streamable HTTP endpoint through the official MCP Python SDK client, forwarding the authenticated user's Bearer token. Supports **Deterministic Mock Mode** (default when `AI_API_KEY` is unset) and OpenAI-compatible APIs, with SSE streaming and visible MCP tool-call traces.
+- **M5 Safety Guardrails**: Backend-enforced diet, allergen (including unverified/null allergen rejection), Jain, budget, >₹2,000 high-value confirmation, prompt-injection sanitization, and strict cross-user isolation.
+- **M6 Automated Evaluation**: `backend/scripts/evaluate.py` runs 40 supplied intents, 2 multi-turn flows, and 3 confirmation/security checks (45 cases total), and writes JSON and Markdown reports to `eval_reports/`.
+- **Food ordering UI**: Responsive restaurant and menu discovery, cuisine/search filters, food photography, live cart quantity controls, order tracking, and the visible Genie assistant. Checkout uses the existing preview and explicit-confirmation flow.
+- **Licensed local food imagery**: Dish photos are mapped by dish ID and restaurant photos by restaurant ID. The 15 unique local photographs and original SVG fallback have license/source records in `frontend/public/images/food/licensed/ATTRIBUTION.md`. Of the 3,000 dataset dishes, 1,968 have a mapped relevant photo (1,032 use `food-fallback.svg`), and all 120 restaurants have cuisine-matched cover photos.
+
+## Local Setup & Execution
+
+### 1. Backend
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\activate
+pip install -r requirements.txt
+python scripts/seed.py
+uvicorn app.main:app --reload --port 8000
+```
+
+### 2. Frontend
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173`.
+
+### 3. Generate Eval Token & Connect MCP
+```bash
+curl -X POST http://localhost:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Chennai","budget":500}'
+```
+Use the returned `token` as `Authorization: Bearer <token>` against `http://localhost:8000/mcp/`.
+
+### 4. Run Tests, Evaluation & Production Build
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\evaluate.py
+cd ..\frontend
+npm run build
+```
+
+#### Evaluation modes
+
+The evaluation mode is recorded in both generated reports:
+
+- **Deterministic mock** (`AI_PROVIDER=mock` or no `AI_API_KEY`): exercises the real local API, commerce/MCP tool orchestration, safety checks, multi-turn state, and confirmation enforcement without external model calls. It does **not** measure live LLM accuracy or incur model cost.
+- **Live LLM** (a supported provider and `AI_API_KEY` configured): sends evaluation prompts to that provider. Results and any provider usage/cost are reported separately; mock results must not be presented as live-model validation.
+
+Latest verified run in this workspace:
+
+- **Backend & MCP SDK tests**: 17/17 passed (`pytest` in 11.03s — includes `MCPToolClient` / `ClientSession` over `/mcp`, agent-to-MCP tool execution, DNS rebinding protection, confirmation-ID security, `eggetarian` diet, and safety guardrails).
+- **M6 deterministic mock evaluation**: 45/45 passed (100.0%), 0 constraint violations; 40 dataset intents + 2 multi-turn flows + 3 security checks. Average 5.41 tool calls/turn and 297.76 ms/turn over authenticated `/mcp`. No live LLM evaluation was run.
+- **Food image assets**: 15 unique CC/PD licensed food photographs in `frontend/public/images/food/licensed/` (covering 1,968 dishes and all 120 restaurants across 8 cuisines) plus `food-fallback.svg` for the remaining 1,032 dishes and `onError` fallback.
+- **Frontend production build**: passed (`tsc -b && vite build` in 16.33s).
+- **Responsive browser rendering**: `NOT TESTED` in automated Chrome DevTools in this environment (`DevToolsActivePort` not enabled); responsive CSS grids and mobile drawer are implemented for `360px`, `390px`, `768px`, `1366px`, `1600px`, and `1920px`.
+- Full per-case results: [eval_reports/eval_report.md](./eval_reports/eval_report.md) and [eval_reports/eval_report.json](./eval_reports/eval_report.json).
+
+## Docker Deployment
+```bash
+cp .env.example .env
+# Set ENVIRONMENT=production, a strong SECRET_KEY (>=16 chars), and MCP_ALLOWED_HOSTS / MCP_ALLOWED_ORIGINS
+docker compose up --build -d
+```
+- Frontend: `http://localhost:3000` (proxies `/api`, `/mcp`, `/health` to backend)
+- Backend API & MCP: `http://localhost:8000`
+- Persistent database stored in Docker volume `twiggy_data` (`/data/twiggy_genie.db`).
+- For PostgreSQL in production, set `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/twiggy`.
+- Set a unique, strong `SECRET_KEY` and production-appropriate `CORS_ORIGINS`, `MCP_ALLOWED_HOSTS`, and `MCP_ALLOWED_ORIGINS` before deployment. Keep `.env` and provider API keys out of source control and submission archives.
