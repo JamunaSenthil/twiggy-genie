@@ -1,5 +1,6 @@
 from typing import Any, Dict, List, Optional
 from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
@@ -105,7 +106,7 @@ def get_menu(
             query=query,
         )
     except commerce.CommerceError as e:
-        raise ValueError(e.message)
+        raise ToolError(e.message)
     finally:
         db.close()
 
@@ -128,7 +129,7 @@ def add_to_cart(
             replace_cart=replace_cart,
         )
     except commerce.CommerceError as e:
-        raise ValueError(e.message)
+        raise ToolError(e.message)
     finally:
         db.close()
 
@@ -145,7 +146,7 @@ def update_cart_item(ctx: Context, dish_id: str, quantity: int) -> Dict[str, Any
             quantity=quantity,
         )
     except commerce.CommerceError as e:
-        raise ValueError(e.message)
+        raise ToolError(e.message)
     finally:
         db.close()
 
@@ -177,7 +178,7 @@ def preview_order(ctx: Context) -> Dict[str, Any]:
     try:
         return commerce.preview_order(db=db, user=user)
     except commerce.CommerceError as e:
-        raise ValueError(e.message)
+        raise ToolError(e.message)
     finally:
         db.close()
 
@@ -200,7 +201,7 @@ def place_order(
             confirm_over_budget=confirm_over_budget,
         )
     except commerce.CommerceError as e:
-        raise ValueError(e.message)
+        raise ToolError(e.message)
     finally:
         db.close()
 
@@ -212,7 +213,7 @@ def track_order(ctx: Context, order_id: str) -> Dict[str, Any]:
     try:
         return commerce.track_order(db=db, user=user, order_id=order_id)
     except commerce.CommerceError as e:
-        raise ValueError(e.message)
+        raise ToolError(e.message)
     finally:
         db.close()
 
@@ -224,7 +225,7 @@ def cancel_order(ctx: Context, order_id: str) -> Dict[str, Any]:
     try:
         return commerce.cancel_order(db=db, user=user, order_id=order_id)
     except commerce.CommerceError as e:
-        raise ValueError(e.message)
+        raise ToolError(e.message)
     finally:
         db.close()
 

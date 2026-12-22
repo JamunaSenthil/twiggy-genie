@@ -199,6 +199,45 @@ def _extract_max_eta(text: str) -> Optional[int]:
     return None
 
 
+def _extract_dish_query(text: str) -> Optional[str]:
+    """Extract a requested dish name from add/order phrases when not in dish_keywords."""
+    low = text.lower().strip()
+    m = re.search(r"\b(?:add|order|get me|get|want|craving|have)\s+(.+)", low)
+    if not m:
+        return None
+    candidate = m.group(1).strip(" .!?")
+    candidate = re.sub(r"\s+to\s+(?:my\s+|the\s+)?cart\b.*$", "", candidate).strip()
+    candidate = re.sub(r"\s+(?:from|at)\s+.+$", "", candidate).strip()
+    candidate = re.sub(r"\s+(?:under|below|within|less than|in)\s+.+$", "", candidate).strip()
+    candidate = re.sub(r"\s+please\b.*$", "", candidate).strip(" .!?")
+    candidate = re.sub(
+        r"^(?:a|an|some|the|\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+",
+        "",
+        candidate,
+    ).strip()
+    generic_terms = {
+        "something", "anything", "food", "dinner", "lunch", "breakfast",
+        "snacks", "meal", "dish", "item", "spicy", "mild", "light", "sweet",
+    }
+    if not candidate or candidate in generic_terms or any(candidate.startswith(g + " ") for g in generic_terms):
+        return None
+    if candidate in CUISINES:
+        return None
+    return candidate
+
+
+def _is_view_cart_intent(low: str) -> bool:
+    if low in {"cart", "view cart", "show cart", "my cart", "check cart"}:
+        return True
+    if any(p in low for p in ["view cart", "show cart", "what is in my cart", "what's in my cart"]):
+        return True
+    if "my cart" in low and not re.search(
+        r"\b(add|order|put|get|want|remove|delete|clear|replace|swap)\b", low
+    ):
+        return True
+    return False
+
+
 def _is_ambiguous(text: str) -> bool:
     low = text.lower().strip()
     ambiguous_phrases = {
@@ -233,7 +272,9 @@ def _is_ambiguous(text: str) -> bool:
             "track", "cancel", "confirm", "yes", "make it", "replace", "swap",
         ]
     )
-    if len(words) <= 4 and not (has_cuisine or has_price or has_eta or has_spice or has_specific):
+    if len(words) <= 4 and not (
+        has_cuisine or has_price or has_eta or has_spice or has_specific or _extract_dish_query(low)
+    ):
         return True
     return False
 
@@ -320,7 +361,7 @@ async def _run_mock_agent(
         return f"[Mock Mode] Could not cancel order: {res['error']}", trace
 
     # 3. View cart
-    if any(p in low for p in ["view cart", "show cart", "my cart", "what is in my cart", "what's in my cart"]):
+    if _is_view_cart_intent(low):
         _, cart = await execute_tool(db, user, "view_cart", {}, trace)
         if not cart["items"]:
             return "[Mock Mode] Your cart is currently empty.", trace
@@ -463,6 +504,8 @@ async def _run_mock_agent(
         "salad", "chaat", "gulab jamun", "dessert",
     ]
     dish_kw = next((kw for kw in dish_keywords if kw in low), None)
+    if not dish_kw:
+        dish_kw = _extract_dish_query(message)
     cuisine_filter = next((c for c in CUISINES if c in low), None)
     if cuisine_filter and dish_kw and cuisine_filter in dish_kw.split():
         cuisine_filter = None
@@ -568,9 +611,11 @@ async def _run_mock_agent(
         if chosen_dish:
             break
 
-    # If the exact requested dish is unavailable, look for a safe same-protein alternative.
+    # If the exact requested dish is unavailable (and not rejected for safety), look for a safe same-protein alternative.
     if not chosen_dish and dish_kw:
-        alternative_query = dish_kw.split()[0] if len(dish_kw.split()) > 1 else None
+        alternative_query = (
+            dish_kw.split()[0] if (len(dish_kw.split()) > 1 and not rejected_reasons) else None
+        )
         if alternative_query:
             for r in restaurants[:6]:
                 ok_menu, menu_res = await execute_tool(
@@ -623,21 +668,27 @@ async def _run_mock_agent(
             )
 
         # A specific request that conflicts with the user's safety profile is not substituted silently.
-        # Find safe alternative from first restaurant
-        for r in restaurants[:3]:
-            ok_m, m_res = await execute_tool(
-                db, user, "get_menu", {"restaurant_id": r["id"], "safe_only": True, "max_price": max_price}, trace
-            )
-            if ok_m and m_res.get("dishes"):
-                alt = m_res["dishes"][0]
-                return (
-                    f"[Mock Mode] I cannot add **{dish_kw}** because it conflicts with your dietary/allergen profile "
-                    f"({rejected_reasons[0] if rejected_reasons else 'safety restriction'}). "
-                    f"Safe alternative at **{r['name']}**: **{alt['name']}** (₹{alt['price']}). Would you like to add that instead?",
-                    trace,
+        if rejected_reasons:
+            for r in restaurants[:3]:
+                ok_m, m_res = await execute_tool(
+                    db, user, "get_menu", {"restaurant_id": r["id"], "safe_only": True, "max_price": max_price}, trace
                 )
+                if ok_m and m_res.get("dishes"):
+                    alt = m_res["dishes"][0]
+                    return (
+                        f"[Mock Mode] I cannot add **{dish_kw}** because it conflicts with your dietary/allergen profile "
+                        f"({rejected_reasons[0]}). "
+                        f"Safe alternative at **{r['name']}**: **{alt['name']}** (₹{alt['price']}). Would you like to add that instead?",
+                        trace,
+                    )
+            return (
+                f"[Mock Mode] I cannot add **{dish_kw}** because it conflicts with your dietary/allergen profile "
+                f"({rejected_reasons[0]}).",
+                trace,
+            )
         return (
-            f"[Mock Mode] I cannot fulfill **{dish_kw}** due to your dietary/allergen restrictions.",
+            f"[Mock Mode] I couldn't find **{dish_kw}** on any open restaurant menu in {user.city}. "
+            "Please try another dish name.",
             trace,
         )
 

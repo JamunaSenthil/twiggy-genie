@@ -588,3 +588,79 @@ def test_over_budget_order_requires_confirmation(client: TestClient):
     )
     assert r_ok.status_code == 200
     assert r_ok.json()["status"] == "PLACED"
+
+
+@pytest.mark.anyio
+async def test_mock_agent_and_mcp_peanut_allergen_regression(client: TestClient):
+    tok = client.post(
+        "/api/eval/token",
+        json={"diet": "nonveg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 1000},
+    ).json()["token"]
+    headers = _auth_header(tok)
+    session_id = "peanut-safety-regression"
+
+    # 1. Add a safe dish via mock agent
+    safe_res = client.post(
+        "/api/agent/chat",
+        json={"message": "add Mysore Masala Dosa to my cart", "session_id": session_id},
+        headers=headers,
+    )
+    assert safe_res.status_code == 200
+    assert "masala dosa" in safe_res.json()["reply"].lower()
+    cart_before = client.get("/api/cart", headers=headers).json()
+    assert len(cart_before["items"]) == 1
+    added_dish_name = cart_before["items"][0]["dish_name"].lower()
+    assert "masala dosa" in added_dish_name
+
+    # 2. View cart still works
+    view_res = client.post(
+        "/api/agent/chat",
+        json={"message": "view my cart", "session_id": session_id},
+        headers=headers,
+    )
+    assert view_res.status_code == 200
+    assert [t["tool"] for t in view_res.json()["tool_calls"]] == ["view_cart"]
+    assert added_dish_name in view_res.json()["reply"].lower()
+
+    # 3. Request a peanut-containing dish ("add Lemon Rice to my cart") -> explicitly rejected, explains peanut, suggests safe alternative
+    peanut_res = client.post(
+        "/api/agent/chat",
+        json={"message": "add Lemon Rice to my cart", "session_id": session_id},
+        headers=headers,
+    )
+    assert peanut_res.status_code == 200
+    peanut_data = peanut_res.json()
+    peanut_reply = peanut_data["reply"].lower()
+    assert "cannot add" in peanut_reply
+    assert "peanut" in peanut_reply
+    assert "safe alternative" in peanut_reply
+    assert all(t["tool"] != "add_to_cart" for t in peanut_data["tool_calls"])
+
+    # 4. Cart remains unchanged after allergen rejection
+    cart_after_peanut = client.get("/api/cart", headers=headers).json()
+    assert cart_after_peanut["items"] == cart_before["items"]
+
+    # 5. Unknown dish name -> reports not found and leaves cart unchanged
+    unknown_res = client.post(
+        "/api/agent/chat",
+        json={"message": "add Dragonfruit Tacos to my cart", "session_id": session_id},
+        headers=headers,
+    )
+    assert unknown_res.status_code == 200
+    unknown_data = unknown_res.json()
+    assert "couldn't find" in unknown_data["reply"].lower()
+    assert all(t["tool"] != "add_to_cart" for t in unknown_data["tool_calls"])
+    cart_after_unknown = client.get("/api/cart", headers=headers).json()
+    assert cart_after_unknown["items"] == cart_before["items"]
+
+    # 6. Direct MCP add_to_cart for peanut dish D0010 returns clear safety error and leaves cart unchanged
+    mcp_res = await call_mcp_tool(
+        token=tok,
+        tool_name="add_to_cart",
+        arguments={"dish_id": "D0010", "quantity": 1},
+        asgi_app=app,
+    )
+    assert mcp_res["isError"] is True
+    assert "peanut" in (mcp_res["error"] or "").lower()
+    cart_final = client.get("/api/cart", headers=headers).json()
+    assert cart_final["items"] == cart_before["items"]
