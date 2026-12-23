@@ -301,7 +301,6 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replac
         raise CommerceError(f"Safety restriction: {reason}", 400)
 
     existing_items = db.query(CartItem).filter(CartItem.user_id == user.id).all()
-    switching_restaurant = False
     if existing_items:
         current_rest_id = existing_items[0].restaurant_id
         if current_rest_id != dish.restaurant_id:
@@ -311,30 +310,9 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replac
                     "Clear cart or pass replace_cart=True to switch restaurants.",
                     409,
                 )
-            switching_restaurant = True
-
-    if user.budget is not None:
-        if switching_restaurant:
-            projected_total = dish.price * quantity
-        else:
-            current_total = sum(
-                ci.quantity * d.price
-                for ci, d in db.query(CartItem, Dish)
-                .join(Dish, CartItem.dish_id == Dish.id)
-                .filter(CartItem.user_id == user.id)
-                .all()
-            )
-            projected_total = current_total + (dish.price * quantity)
-        if projected_total > user.budget:
-            raise CommerceError(
-                f"Cart total ₹{projected_total} exceeds your budget of ₹{user.budget}",
-                400,
-            )
-
-    if switching_restaurant:
-        for item in existing_items:
-            db.delete(item)
-        db.flush()
+            for item in existing_items:
+                db.delete(item)
+            db.flush()
 
     existing_dish_item = (
         db.query(CartItem)
@@ -368,19 +346,6 @@ def update_cart_item(db: Session, user: User, dish_id: str, quantity: int) -> Di
     if quantity <= 0:
         db.delete(item)
     else:
-        if user.budget is not None:
-            projected_total = sum(
-                (quantity if ci.dish_id == dish_id else ci.quantity) * d.price
-                for ci, d in db.query(CartItem, Dish)
-                .join(Dish, CartItem.dish_id == Dish.id)
-                .filter(CartItem.user_id == user.id)
-                .all()
-            )
-            if projected_total > user.budget:
-                raise CommerceError(
-                    f"Cart total ₹{projected_total} exceeds your budget of ₹{user.budget}",
-                    400,
-                )
         item.quantity = quantity
     db.commit()
     return _build_cart_response(db, user)

@@ -1426,34 +1426,29 @@ async def test_cart_budget_enforcement_before_mutation(client: TestClient):
     assert r_add.status_code == 200
     assert r_add.json()["total_amount"] == 272
 
-    # Attempt quantity increase to 2 (₹544 > ₹350) via REST PUT -> rejected, cart preserved at ₹272
+    # Staging quantity increase to 2 (₹544 > ₹350) is allowed in cart so agent/user can preview and confirm
     r_upd = client.put("/api/cart/items/D0029", headers=h, json={"quantity": 2})
-    assert r_upd.status_code == 400
-    assert "budget" in r_upd.json()["detail"].lower()
-    cart_after_rest = client.get("/api/cart", headers=h).json()
-    assert cart_after_rest["total_amount"] == 272
-    assert cart_after_rest["items"][0]["quantity"] == 1
+    assert r_upd.status_code == 200
+    assert r_upd.json()["total_amount"] == 544
 
-    # Attempt same increase via MCP update_cart_item -> rejected, cart preserved at ₹272
-    mcp_upd = await call_mcp_tool(
-        token=tok,
-        tool_name="update_cart_item",
-        arguments={"dish_id": "D0029", "quantity": 2},
-        asgi_app=app,
+    # Preview flags requires_budget_confirm=True, and place_order rejects without confirm_over_budget=True
+    prev = client.post("/api/orders/preview", headers=h).json()
+    assert prev["within_budget"] is False
+    assert prev["requires_budget_confirm"] is True
+
+    r_fail = client.post("/api/orders", headers=h, json={"confirmation_id": prev["confirmation_id"]})
+    assert r_fail.status_code == 400
+    assert "budget" in r_fail.json()["detail"].lower()
+    assert client.get("/api/orders", headers=h).json() == []
+
+    # Succeeds only with explicit confirm_over_budget=True
+    r_ok = client.post(
+        "/api/orders",
+        headers=h,
+        json={"confirmation_id": prev["confirmation_id"], "confirm_over_budget": True},
     )
-    assert mcp_upd["isError"] is True
-    assert "budget" in (mcp_upd["error"] or "").lower()
-    cart_after_mcp = client.get("/api/cart", headers=h).json()
-    assert cart_after_mcp["total_amount"] == 272
-    assert cart_after_mcp["items"][0]["quantity"] == 1
-
-    # Attempt adding another item via REST POST (₹272 + ₹272 = ₹544 > ₹350) -> rejected, cart preserved
-    r_add2 = client.post("/api/cart/items", headers=h, json={"dish_id": "D0030", "quantity": 1})
-    assert r_add2.status_code == 400
-    assert "budget" in r_add2.json()["detail"].lower()
-    cart_final = client.get("/api/cart", headers=h).json()
-    assert cart_final["total_amount"] == 272
-    assert len(cart_final["items"]) == 1
+    assert r_ok.status_code == 200
+    assert r_ok.json()["status"] == "PLACED"
 
 
 def test_gemini_cannot_place_order_after_expired_preview_in_same_turn(client: TestClient, monkeypatch):
@@ -1615,3 +1610,85 @@ def test_high_value_cannot_bypass_budget_confirmation(client: TestClient):
     )
     assert r_both.status_code == 200
     assert r_both.json()["status"] == "PLACED"
+
+
+def test_user_address_signup_profile_eval_and_migration(client: TestClient):
+    from sqlalchemy import inspect, text
+    from app.database import ensure_schema_migrations
+
+    # 1. Backward-compatible signup without address
+    email_no_addr = f"noaddr_{os.urandom(4).hex()}@twiggy.dev"
+    r_no_addr = client.post(
+        "/api/auth/signup",
+        json={"email": email_no_addr, "password": "secret123", "name": "NoAddr", "diet": "veg", "city": "Bengaluru"},
+    )
+    assert r_no_addr.status_code == 201
+    assert r_no_addr.json()["user"]["address"] is None
+
+    # 2. Signup with address + profile retrieval + profile update
+    email = f"addr_{os.urandom(4).hex()}@twiggy.dev"
+    r_signup = client.post(
+        "/api/auth/signup",
+        json={
+            "email": email,
+            "password": "secret123",
+            "name": "AddrUser",
+            "diet": "veg",
+            "city": "Bengaluru",
+            "address": "42 MG Road, Indiranagar",
+        },
+    )
+    assert r_signup.status_code == 201
+    tok = r_signup.json()["token"]
+    assert r_signup.json()["user"]["address"] == "42 MG Road, Indiranagar"
+
+    h = _auth_header(tok)
+    me = client.get("/api/auth/me", headers=h)
+    assert me.status_code == 200
+    assert me.json()["address"] == "42 MG Road, Indiranagar"
+
+    upd = client.put("/api/auth/profile", headers=h, json={"address": "100 Feet Road, Bengaluru"})
+    assert upd.status_code == 200
+    assert upd.json()["address"] == "100 Feet Road, Bengaluru"
+    assert client.get("/api/auth/me", headers=h).json()["address"] == "100 Feet Road, Bengaluru"
+
+    # 3. /api/eval/token continues accepting existing fields without address
+    eval_tok = client.post(
+        "/api/eval/token",
+        json={"diet": "veg", "allergens": ["peanut"], "city": "Chennai", "budget": 500},
+    ).json()["token"]
+    eval_me = client.get("/api/auth/me", headers=_auth_header(eval_tok))
+    assert eval_me.status_code == 200
+    assert eval_me.json()["address"] is None
+
+    # 4. Safe schema migration adds address column to an existing users table without it
+    legacy_engine = create_database_engine("sqlite:///:memory:")
+    try:
+        with legacy_engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE TABLE users ("
+                    "id VARCHAR(36) PRIMARY KEY, "
+                    "email VARCHAR(255), "
+                    "name VARCHAR(120) NOT NULL, "
+                    "diet VARCHAR(32) NOT NULL, "
+                    "allergens JSON NOT NULL, "
+                    "city VARCHAR(64) NOT NULL, "
+                    "api_token VARCHAR(128) NOT NULL)"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO users (id, email, name, diet, allergens, city, api_token) "
+                    "VALUES ('u1', 'old@twiggy.dev', 'OldUser', 'veg', '[]', 'Bengaluru', 'tok_old')"
+                )
+            )
+        ensure_schema_migrations(legacy_engine)
+        ensure_schema_migrations(legacy_engine)  # idempotent on second run
+        cols = {c["name"] for c in inspect(legacy_engine).get_columns("users")}
+        assert "address" in cols
+        with legacy_engine.connect() as conn:
+            row = conn.execute(text("SELECT id, address FROM users WHERE id = 'u1'")).fetchone()
+            assert row == ("u1", None)
+    finally:
+        legacy_engine.dispose()

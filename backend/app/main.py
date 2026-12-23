@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.database import Base, engine
+from app.database import Base, engine, ensure_schema_migrations
 from app.mcp_server import create_mcp_asgi_app, mcp
 from app.routers import agent_router, auth_router, commerce_router
 
@@ -14,6 +14,7 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     settings.validate_production_security()
     Base.metadata.create_all(bind=engine)
+    ensure_schema_migrations(engine)
     async with mcp.session_manager.run():
         yield
 

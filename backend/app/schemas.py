@@ -22,6 +22,7 @@ class SignupRequest(BaseModel):
     diet: str = "veg"
     allergens: List[str] = Field(default_factory=list)
     city: str = "Bengaluru"
+    address: Optional[str] = None
     budget: Optional[int] = Field(default=None, ge=0)
 
     @field_validator("diet")
@@ -40,6 +41,7 @@ class ProfileUpdateRequest(BaseModel):
     diet: Optional[str] = None
     allergens: Optional[List[str]] = None
     city: Optional[str] = None
+    address: Optional[str] = None
     budget: Optional[int] = Field(default=None, ge=1)
 
     @field_validator("diet")
@@ -57,6 +59,7 @@ class UserProfile(BaseModel):
     diet: str
     allergens: List[str]
     city: str
+    address: Optional[str] = None
     budget: Optional[int] = None
 
 
@@ -69,6 +72,7 @@ class EvalTokenRequest(BaseModel):
     diet: str = "veg"
     allergens: List[str] = Field(default_factory=list)
     city: str = "Bengaluru"
+    address: Optional[str] = None
     budget: Optional[int] = Field(default=None, ge=0)
 
     @field_validator("diet")

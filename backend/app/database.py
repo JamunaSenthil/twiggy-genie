@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import get_settings
@@ -27,3 +27,14 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def ensure_schema_migrations(target_engine: Engine) -> None:
+    """Safely add backward-compatible columns to existing SQLite/PostgreSQL tables."""
+    inspector = inspect(target_engine)
+    if "users" not in inspector.get_table_names():
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("users")}
+    if "address" not in existing_cols:
+        with target_engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN address TEXT"))

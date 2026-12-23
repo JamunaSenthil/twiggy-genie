@@ -18,6 +18,7 @@ class User(Base):
     diet = Column(String(32), nullable=False, default="veg")  # veg | eggetarian | nonveg | jain
     allergens = Column(JSON, nullable=False, default=list)
     city = Column(String(64), nullable=False, default="Bengaluru")
+    address = Column(Text, nullable=True)
     budget = Column(Integer, nullable=True)
     lat = Column(Float, nullable=True)
     lng = Column(Float, nullable=True)

@@ -32,6 +32,7 @@ def _to_profile(user: User) -> UserProfile:
         diet=user.diet,
         allergens=user.allergens or [],
         city=user.city,
+        address=user.address,
         budget=user.budget,
     )
 
@@ -50,6 +51,7 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
         diet=payload.diet,
         allergens=[a.lower().strip() for a in payload.allergens],
         city=payload.city.strip(),
+        address=payload.address.strip() if payload.address and payload.address.strip() else None,
         budget=payload.budget,
         api_token=generate_token(),
     )
@@ -86,6 +88,8 @@ def update_profile(
         current_user.allergens = [a.lower().strip() for a in payload.allergens]
     if payload.city is not None:
         current_user.city = payload.city.strip()
+    if payload.address is not None:
+        current_user.address = payload.address.strip() or None
     if payload.budget is not None:
         current_user.budget = payload.budget
     db.commit()
