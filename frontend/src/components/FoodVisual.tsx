@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  CUISINE_FALLBACK_PHOTOS,
   DISH_IMAGE_MANIFEST,
   FOOD_FALLBACK_PHOTO,
   RESTAURANT_IMAGE_MANIFEST,
@@ -24,12 +25,19 @@ export const HERO_PHOTOS = {
   genie: "/images/food/licensed/gulab-jamun.jpg",
 };
 
-export function getDishPhotoById(dishId: string): string {
-  return DISH_IMAGE_MANIFEST[dishId] || FOOD_FALLBACK_PHOTO;
+export function getCuisineFallbackPhoto(cuisine?: string): string {
+  if (cuisine && CUISINE_FALLBACK_PHOTOS[cuisine]) {
+    return CUISINE_FALLBACK_PHOTOS[cuisine];
+  }
+  return FOOD_FALLBACK_PHOTO;
 }
 
-export function getRestaurantPhotoById(restaurantId: string): string {
-  return RESTAURANT_IMAGE_MANIFEST[restaurantId] || FOOD_FALLBACK_PHOTO;
+export function getDishPhotoById(dishId: string, cuisine?: string): string {
+  return DISH_IMAGE_MANIFEST[dishId] || getCuisineFallbackPhoto(cuisine);
+}
+
+export function getRestaurantPhotoById(restaurantId: string, cuisine?: string): string {
+  return RESTAURANT_IMAGE_MANIFEST[restaurantId] || getCuisineFallbackPhoto(cuisine);
 }
 
 interface FoodBannerProps {
@@ -51,11 +59,12 @@ export const FoodBanner: React.FC<FoodBannerProps> = ({
   badge,
   bottomLeftBadge,
 }) => {
+  const fallbackSrc = getCuisineFallbackPhoto(cuisine);
   const src = dishId
-    ? getDishPhotoById(dishId)
+    ? getDishPhotoById(dishId, cuisine)
     : restaurantId
-    ? getRestaurantPhotoById(restaurantId)
-    : CUISINE_PHOTOS[cuisine] || FOOD_FALLBACK_PHOTO;
+    ? getRestaurantPhotoById(restaurantId, cuisine)
+    : CUISINE_PHOTOS[cuisine] || fallbackSrc;
 
   return (
     <div className={`relative w-full ${aspectClass} overflow-hidden bg-orange-50 select-none group`}>
@@ -64,8 +73,8 @@ export const FoodBanner: React.FC<FoodBannerProps> = ({
         alt={dishName || cuisine}
         loading="lazy"
         onError={(event) => {
-          if (!event.currentTarget.src.endsWith(FOOD_FALLBACK_PHOTO)) {
-            event.currentTarget.src = FOOD_FALLBACK_PHOTO;
+          if (!event.currentTarget.src.endsWith(fallbackSrc)) {
+            event.currentTarget.src = fallbackSrc;
           }
         }}
         className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"

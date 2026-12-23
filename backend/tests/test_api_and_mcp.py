@@ -1692,3 +1692,56 @@ def test_user_address_signup_profile_eval_and_migration(client: TestClient):
             assert row == ("u1", None)
     finally:
         legacy_engine.dispose()
+
+
+def test_food_image_manifest_completeness_and_separation():
+    import re as _re
+
+    repo_root = BACKEND_DIR.parent
+    dishes = json.loads((repo_root / "dataset" / "twiggy_genie_v1" / "dishes.json").read_text(encoding="utf-8"))
+    rests = json.loads((repo_root / "dataset" / "twiggy_genie_v1" / "restaurants.json").read_text(encoding="utf-8"))
+    manifest_lines = (
+        repo_root / "frontend" / "src" / "components" / "foodImageManifest.ts"
+    ).read_text(encoding="utf-8").splitlines()
+
+    cuisine_fallbacks, dish_map, rest_map = {}, {}, {}
+    section = None
+    for line in manifest_lines:
+        if "CUISINE_FALLBACK_PHOTOS" in line:
+            section = cuisine_fallbacks
+            continue
+        if "DISH_IMAGE_MANIFEST" in line:
+            section = dish_map
+            continue
+        if "RESTAURANT_IMAGE_MANIFEST" in line:
+            section = rest_map
+            continue
+        s = line.strip()
+        if section is not None and s.startswith('"'):
+            k, v = [p.strip().strip('"') for p in s.rstrip(",").split(":", 1)]
+            section[k] = v
+
+    # 1. All 3,000 dishes and 120 restaurants are mapped and their asset files exist
+    assert len(dish_map) == len(dishes) == 3000
+    assert len(rest_map) == len(rests) == 120
+    assert len(set(rest_map.values())) == 120
+    assert len(cuisine_fallbacks) == 8
+    assert len(set(cuisine_fallbacks.values())) == 8
+
+    public_dir = repo_root / "frontend" / "public"
+    for rel_path in set(dish_map.values()) | set(rest_map.values()) | set(cuisine_fallbacks.values()):
+        assert not rel_path.lower().endswith(".svg"), f"SVG placeholder not allowed: {rel_path}"
+        asset_file = public_dir / rel_path.lstrip("/")
+        assert asset_file.is_file(), f"Missing image asset: {rel_path}"
+
+    # 2. Restaurant images and dish images are mapped separately (zero overlap)
+    assert set(dish_map.values()).isdisjoint(set(rest_map.values()))
+
+    # 3. Every one of the 46 base dishes has its own unique realistic photograph
+    base_to_imgs = {}
+    for d in dishes:
+        base = _re.sub(r"\s*\((?:Regular|Large|Combo|Special)\)$", "", d["name"])
+        base_to_imgs.setdefault(base, set()).add(dish_map[d["id"]])
+    assert len(base_to_imgs) == 46
+    assert all(len(imgs) == 1 for imgs in base_to_imgs.values())
+    assert len(set(dish_map.values())) == 46
