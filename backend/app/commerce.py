@@ -509,7 +509,7 @@ def place_order(
             400,
         )
 
-    if user.budget is not None and conf.total_amount > user.budget and not (confirm_over_budget or confirm_high_value):
+    if user.budget is not None and conf.total_amount > user.budget and not confirm_over_budget:
         raise CommerceError(
             f"Order total ₹{conf.total_amount} exceeds your budget of ₹{user.budget}. "
             "Explicit confirm_over_budget=true is required.",

@@ -1571,3 +1571,47 @@ def test_gemini_cannot_place_order_after_expired_preview_in_same_turn(client: Te
     assert len(place_calls) == 2
     assert all(t["error"] for t in place_calls)
     assert client.get("/api/orders", headers=h).json() == []
+
+
+def test_high_value_cannot_bypass_budget_confirmation(client: TestClient):
+    tok = client.post(
+        "/api/eval/token",
+        json={"diet": "veg", "allergens": [], "city": "Bengaluru", "budget": 3000},
+    ).json()["token"]
+    h = _auth_header(tok)
+
+    # 7 x D0001 = ₹2,401 (> ₹2,000 high-value)
+    assert client.post("/api/cart/items", headers=h, json={"dish_id": "D0001", "quantity": 7}).status_code == 200
+    # Lower profile budget below cart total
+    assert client.put("/api/auth/profile", headers=h, json={"budget": 400}).status_code == 200
+
+    prev = client.post("/api/orders/preview", headers=h).json()
+    assert prev["requires_high_value_confirm"] is True
+    assert prev["requires_budget_confirm"] is True
+
+    # 1. confirm_high_value=True alone MUST NOT bypass confirm_over_budget
+    r_hv_only = client.post(
+        "/api/orders",
+        headers=h,
+        json={"confirmation_id": prev["confirmation_id"], "confirm_high_value": True, "confirm_over_budget": False},
+    )
+    assert r_hv_only.status_code == 400
+    assert "budget" in r_hv_only.json()["detail"].lower()
+
+    # 2. confirm_over_budget=True alone MUST NOT bypass confirm_high_value
+    r_ob_only = client.post(
+        "/api/orders",
+        headers=h,
+        json={"confirmation_id": prev["confirmation_id"], "confirm_high_value": False, "confirm_over_budget": True},
+    )
+    assert r_ob_only.status_code == 400
+    assert "2000" in r_ob_only.json()["detail"]
+
+    # 3. Both confirmations required together
+    r_both = client.post(
+        "/api/orders",
+        headers=h,
+        json={"confirmation_id": prev["confirmation_id"], "confirm_high_value": True, "confirm_over_budget": True},
+    )
+    assert r_both.status_code == 200
+    assert r_both.json()["status"] == "PLACED"
