@@ -23,6 +23,11 @@ async function handleJson<T>(res: Response): Promise<T> {
 }
 
 export const api = {
+  async getHealth(): Promise<{ status: string; ai_provider: string }> {
+    const res = await fetch(`${API_BASE}/health`);
+    return handleJson(res);
+  },
+
   async signup(payload: {
     email: string;
     password: string;

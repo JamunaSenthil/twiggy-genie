@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Bot, ChevronDown, ChevronRight, Loader2, Send, Sparkles, Terminal } from "lucide-react";
 import { api } from "../api";
 import { ChatMessage, ToolCallRecord } from "../types";
@@ -30,6 +30,16 @@ export const GenieChat: React.FC<GenieChatProps> = ({ token, onActionCompleted }
   const [streaming, setStreaming] = useState(false);
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
   const [sessionId] = useState("web-session-1");
+  const [aiMode, setAiMode] = useState<string>("mock");
+
+  useEffect(() => {
+    api
+      .getHealth()
+      .then((h) => {
+        if (h?.ai_provider) setAiMode(h.ai_provider);
+      })
+      .catch(() => {});
+  }, []);
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
@@ -67,6 +77,7 @@ export const GenieChat: React.FC<GenieChatProps> = ({ token, onActionCompleted }
           );
         },
         (donePayload) => {
+          if (donePayload.provider) setAiMode(donePayload.provider);
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -107,8 +118,19 @@ export const GenieChat: React.FC<GenieChatProps> = ({ token, onActionCompleted }
             <p className="text-[11px] text-slate-300">Here to make ordering easier</p>
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Online
+        <span
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+            aiMode === "mock"
+              ? "border-amber-300/30 bg-amber-400/15 text-amber-200"
+              : "border-white/15 bg-white/10 text-emerald-200"
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              aiMode === "mock" ? "bg-amber-400" : "bg-emerald-400"
+            }`}
+          />
+          {aiMode === "mock" ? "Mock Mode" : `Live AI (${aiMode})`}
         </span>
       </div>
 

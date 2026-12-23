@@ -33,8 +33,8 @@ SQLAlchemy 2.0 ORM (SQLite locally / Neon PostgreSQL in production)
    - `safety.sanitize_untrusted_text()` strips instruction-like patterns from restaurant descriptions before returning data or passing context to LLMs.
    - The AI agent treats all restaurant/dish text as untrusted data.
 7. **Provider-Independent AI Agent**:
-   - Configured via `AI_PROVIDER` (`mock`, `openai`), `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL`.
-   - Falls back cleanly to deterministic mock mode when no API key is configured; evaluation reports explicitly distinguish `deterministic_mock` from `live_llm`.
+   - Configured via `AI_PROVIDER` (`mock`, `openai`, `gemini`, `anthropic`), `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL`.
+   - Uses deterministic mock mode when `AI_PROVIDER=mock` or `AI_API_KEY` is unset; configured live-provider failures are reported directly and never silently fall back to mock mode. Evaluation reports explicitly distinguish `deterministic_mock` from `live_llm`.
 8. **Database Portability & Deployment**:
    - SQLite remains the local/default database. PostgreSQL URLs are normalized to SQLAlchemy's Psycopg 3 driver; SQLite alone receives `check_same_thread=False`.
    - Render's free backend can use Neon PostgreSQL through the private `DATABASE_URL` environment variable. Schema creation is idempotent, and the startup dataset seed preserves IDs and skips existing records, so Render restarts do not reset persistent Neon data.

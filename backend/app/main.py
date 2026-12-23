@@ -40,7 +40,7 @@ app.include_router(agent_router.router)
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "ai_provider": settings.ai_provider if settings.ai_api_key else "mock"}
+    return {"status": "ok", "ai_provider": settings.ai_provider if settings.resolved_ai_api_key else "mock"}
 
 
 mcp_asgi_app = create_mcp_asgi_app()

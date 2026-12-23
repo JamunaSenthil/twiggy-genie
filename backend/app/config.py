@@ -1,6 +1,9 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_ENV = str(Path(__file__).resolve().parent.parent / ".env")
 
 INSECURE_SECRET_KEYS = {
     "",
@@ -12,7 +15,7 @@ INSECURE_SECRET_KEYS = {
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(_BACKEND_ENV, ".env"), env_file_encoding="utf-8", extra="ignore")
 
     environment: str = "development"  # development | production
     database_url: str = "sqlite:///./twiggy_genie.db"
@@ -22,8 +25,17 @@ class Settings(BaseSettings):
     # AI provider settings: mock | openai | gemini | anthropic
     ai_provider: str = "mock"
     ai_api_key: str = ""
+    gemini_api_key: str = ""
     ai_model: str = ""
     ai_base_url: str = ""
+
+    @property
+    def resolved_ai_api_key(self) -> str:
+        if self.ai_api_key.strip():
+            return self.ai_api_key.strip()
+        if self.ai_provider.lower().strip() == "gemini" and self.gemini_api_key.strip():
+            return self.gemini_api_key.strip()
+        return ""
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
     mcp_allowed_hosts: str = "127.0.0.1:*,localhost:*,testserver"
