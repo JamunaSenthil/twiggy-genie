@@ -347,13 +347,30 @@ def _extract_discovery_dish_query(low: str) -> Optional[str]:
     return None
 
 
-def _is_view_cart_intent(low: str) -> bool:
-    if low in {"cart", "view cart", "show cart", "my cart", "check cart"}:
+def _is_preview_order_intent(low: str) -> bool:
+    if low in {
+        "preview",
+        "preview order",
+        "preview my order",
+        "preview cart",
+        "preview my cart",
+        "order preview",
+    }:
         return True
-    if any(p in low for p in ["view cart", "show cart", "what is in my cart", "what's in my cart"]):
+    return bool(re.search(r"\bpreview\b.*\b(order|cart)\b", low)) and not bool(
+        re.search(r"\b(add|replace|swap|remove|delete|clear)\b", low)
+    )
+
+
+def _is_view_cart_intent(low: str) -> bool:
+    if _is_preview_order_intent(low):
+        return False
+    if low in {"cart", "view cart", "show cart", "my cart", "check cart", "view my cart", "show my cart"}:
+        return True
+    if any(p in low for p in ["view cart", "show cart", "view my cart", "show my cart", "what is in my cart", "what's in my cart"]):
         return True
     if "my cart" in low and not re.search(
-        r"\b(add|order|put|get|want|remove|delete|clear|replace|swap)\b", low
+        r"\b(add|order|put|get|want|remove|delete|clear|replace|swap|preview)\b", low
     ):
         return True
     return False
@@ -389,7 +406,7 @@ def _is_ambiguous(text: str) -> bool:
         for w in [
             "dosa", "idli", "vada", "upma", "biryani", "paneer", "chicken", "prawn",
             "fish", "noodles", "fried rice", "gulab", "cake", "salad", "chaat",
-            "samosa", "curry", "thali", "paratha", "roti", "naan", "cart", "order",
+            "samosa", "curry", "thali", "paratha", "roti", "naan", "cart",
             "track", "cancel", "confirm", "yes", "make it", "replace", "swap",
         ]
     )
@@ -483,7 +500,31 @@ async def _run_mock_agent(
             return f"[Mock Mode] Order **{res['id']}** has been **CANCELLED**.", trace
         return f"[Mock Mode] Could not cancel order: {res['error']}", trace
 
-    # 3. View cart
+    # 3. Preview order (must run before generic dish selection and view_cart)
+    if _is_preview_order_intent(low):
+        ok_prev, prev = await execute_tool(db, user, "preview_order", {}, trace)
+        if not ok_prev:
+            return f"[Mock Mode] {prev['error']}", trace
+        items_lines = [
+            f"- {i['quantity']}x {i['dish_name']} (₹{i['line_total']})"
+            for i in prev.get("items", [])
+        ]
+        notes = []
+        if prev.get("budget_warning"):
+            notes.append(f"⚠️ {prev['budget_warning']}")
+        if prev.get("requires_high_value_confirm"):
+            notes.append("⚠️ This order exceeds ₹2,000 and requires explicit confirmation ('confirm high value').")
+        note_str = ("\n" + "\n".join(notes)) if notes else ""
+        return (
+            f"[Mock Mode] Order preview from **{prev['restaurant_name']}**:\n"
+            + "\n".join(items_lines)
+            + f"\nTotal: **₹{prev['total_amount']}** (ETA: {prev['estimated_eta_minutes']} mins).\n"
+            f"Preview Confirmation ID: `{prev['confirmation_id']}`.{note_str}\n"
+            f"{_preview_confirmation_prompt(prev)}",
+            trace,
+        )
+
+    # 3b. View cart
     if _is_view_cart_intent(low):
         _, cart = await execute_tool(db, user, "view_cart", {}, trace)
         if not cart["items"]:

@@ -1745,3 +1745,51 @@ def test_food_image_manifest_completeness_and_separation():
     assert len(base_to_imgs) == 46
     assert all(len(imgs) == 1 for imgs in base_to_imgs.values())
     assert len(set(dish_map.values())) == 46
+
+
+def test_mock_agent_preview_and_view_cart_never_modify_cart(client: TestClient):
+    tok = client.post(
+        "/api/eval/token",
+        json={"diet": "veg", "allergens": [], "city": "Bengaluru", "budget": 1000},
+    ).json()["token"]
+    h = _auth_header(tok)
+
+    # Seed cart with 1x D0001 (Mysore Masala Dosa)
+    assert client.post("/api/cart/items", headers=h, json={"dish_id": "D0001", "quantity": 1}).status_code == 200
+    initial_cart = client.get("/api/cart", headers=h).json()
+
+    # 1. Preview phrases must call ONLY preview_order and never modify the cart or place an order
+    for phrase in ["preview order", "preview my order", "preview cart", "preview my cart"]:
+        res = client.post(
+            "/api/agent/chat",
+            json={"message": phrase, "session_id": "prev-integrity"},
+            headers=h,
+        )
+        assert res.status_code == 200
+        tools = [t["tool"] for t in res.json()["tool_calls"]]
+        assert tools == ["preview_order"], f"Unexpected tools for {phrase!r}: {tools}"
+        assert client.get("/api/cart", headers=h).json()["items"] == initial_cart["items"]
+        assert client.get("/api/orders", headers=h).json() == []
+
+    # 2. View-cart phrases must call ONLY view_cart and never modify the cart
+    for phrase in ["view cart", "view my cart", "show cart"]:
+        res = client.post(
+            "/api/agent/chat",
+            json={"message": phrase, "session_id": "prev-integrity"},
+            headers=h,
+        )
+        assert res.status_code == 200
+        tools = [t["tool"] for t in res.json()["tool_calls"]]
+        assert tools == ["view_cart"], f"Unexpected tools for {phrase!r}: {tools}"
+        assert client.get("/api/cart", headers=h).json()["items"] == initial_cart["items"]
+
+    # 3. Bare "order" alone must ask for clarification instead of replacing the cart
+    res_bare = client.post(
+        "/api/agent/chat",
+        json={"message": "order", "session_id": "prev-integrity"},
+        headers=h,
+    )
+    assert res_bare.status_code == 200
+    assert res_bare.json()["tool_calls"] == []
+    assert "?" in res_bare.json()["reply"]
+    assert client.get("/api/cart", headers=h).json()["items"] == initial_cart["items"]
